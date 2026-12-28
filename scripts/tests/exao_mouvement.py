@@ -61,7 +61,7 @@ class Calculation:
 @dataclass
 class Result:
     pages: list[list[str]] = field(default_factory=list)
-    registers: list[str] = field(default_factory=list)  # writes to the distance sensor
+    fast_setups: int = 0  # calls to SteamiDistance.setFast()
     shift: int = 0  # of the last value shown, in px
     measures: int = 0
     reads: list[int] = field(default_factory=list)  # times of the reads of the accelerometer
@@ -108,8 +108,6 @@ def run(program: Path, position=None, **scenario) -> Result:
         key, *values = line.decode().split("\t")
         if key == "page":
             result.pages.append(values)
-        elif key == "register":
-            result.registers.append(values[0])
         elif key == "reads":
             result.reads = [int(value) for value in values]
         elif key == "name":

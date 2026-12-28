@@ -1,28 +1,47 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Fake SteamiDistance: only begin(). The sketches read the chip themselves.
+// Fake SteamiDistance for the motion sketches, with the fast sampling cadence.
 #pragma once
+
+#include <cassert>
 
 #include "World.h"
 
-// Copies of SteamiVL53L1X_const.h (STeaMi 0.81.0).
-constexpr uint8_t VL53L1X_I2C_DEFAULT_ADDR = 0x29;
-constexpr uint16_t REG_SYSTEM_START = 0x0087;
-constexpr uint8_t RANGING_START = 0x40;
-constexpr uint8_t RANGING_STOP = 0x00;
-constexpr uint16_t REG_GPIO_HV_MUX_CTRL = 0x0030;
-constexpr uint8_t GPIO_HV_MUX_CTRL_POLARITY = 0x10;
-constexpr uint16_t REG_GPIO_TIO_HV_STATUS = 0x0031;
-constexpr uint8_t GPIO_TIO_HV_STATUS_DATA_READY = 0x01;
-constexpr uint16_t REG_SYSTEM_INTERRUPT_CLEAR = 0x0086;
-constexpr uint8_t INTERRUPT_CLEAR = 0x01;
-constexpr uint16_t REG_RESULT_RANGE_STATUS = 0x0089;
-constexpr uint8_t RESULT_BLOCK_SIZE = 17;
-constexpr uint8_t RESULT_DISTANCE_MSB_OFFSET = 13;
-constexpr uint8_t RESULT_DISTANCE_LSB_OFFSET = 14;
-constexpr uint8_t RANGE_STATUS_MASK = 0x1F;
-constexpr uint8_t RANGE_STATUS_RAW_VALID = 9;
-
 class SteamiDistance {
  public:
-  bool begin() { return World::sensor; }
+  bool setFast() {
+    ++World::fastSetups;
+    _fast = World::sensor && answers();
+    _taken = latest();
+    return _fast;
+  }
+
+  int read() {
+    assert(_fast);
+    const uint32_t start = millis();
+    while (answers()) {
+      const uint64_t now = latest();
+      if (now > _taken && !World::in(World::stops)) {
+        _taken = now;
+        ++World::measures;
+        const size_t index = now / World::PERIOD_MS;
+        return index < World::distances.size() ? World::distances[index] : -1;
+      }
+      if (millis() - start >= 2000) break;
+      delay(1);
+    }
+    return -1;
+  }
+
+ private:
+  static uint64_t latest() { return World::now() / World::PERIOD_MS * World::PERIOD_MS; }
+
+  bool answers() {
+    if (!World::in(World::silences)) return true;
+    delay(World::silenceMs);
+    _taken = World::now();
+    return false;
+  }
+
+  bool _fast = false;
+  uint64_t _taken = 0;
 };

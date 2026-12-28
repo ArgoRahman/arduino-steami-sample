@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The fast distance sensor is faked at the level of distance_rapide.h (see programme.cpp).
+// Fake SteamiDistance: the test supplies the readings and the result of setFast().
 #pragma once
 
 #include <Arduino.h>
 
-class SteamiDistance {};
+class SteamiDistance {
+ public:
+  bool setFast() { return World::call(&Hooks::set_fast); }
+  int read() { return World::call(&Hooks::distance); }
+};

@@ -11,7 +11,6 @@ import re
 
 import pytest
 from exao_monde import (
-    EXAO,
     HAS_COMPILER,
     MAX_BYTES,
     NAN,
@@ -470,6 +469,20 @@ def test_a_press_during_the_search_of_the_module_does_not_count() -> None:
     assert not any(texts[1] in ("...", "--") for _, texts in world.pages)
 
 
+def test_a_failed_fast_setup_refuses_the_point_without_reading_distance() -> None:
+    world = World(events=[FOND, (15000, "A")], limit_ms=25000)
+    world.has_tof = False
+
+    def unexpected_read():
+        raise AssertionError("distance read after setFast() failed")
+
+    world.distance = unexpected_read
+    run(world)
+    assert refused(world, "Carton non vu")
+    assert world.lines == [HEADER]
+    assert len(world.fast) == 1
+
+
 def test_a_mute_distance_sensor_refuses_the_point_and_is_not_set_up_again() -> None:
     """After a reset the driver needs a new VL53L1X object: set_fast() would not be enough."""
     world = World(events=[FOND, (40000, "A")], limit_ms=55000)
@@ -596,9 +609,3 @@ def test_the_measures_go_on_when_ticks_ms_wraps(before) -> None:
 def test_the_page_is_drawn_only_when_it_changes() -> None:
     world = run(World(events=[FOND, (15000, "A")], limit_ms=60000))
     assert all(a[1] != b[1] for a, b in zip(world.pages, world.pages[1:]))
-
-
-def test_the_copies_of_the_fast_distance_sensor_are_the_same() -> None:
-    for name in ("distance_rapide.h", "distance_rapide.cpp"):
-        copies = {path.read_text(encoding="utf-8") for path in EXAO.glob(f"*/{name}")}
-        assert len(copies) == 1, name
